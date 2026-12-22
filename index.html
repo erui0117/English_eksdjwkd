@@ -220,7 +220,6 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .st-bar i{display:block;height:100%;border-radius:2px;background:var(--accent)}
 .st-menu{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:12px;padding:12px 16px;font-size:13.5px}
 .card{display:flex;flex-direction:column;min-height:250px;margin-top:16px;padding:20px 20px 24px;border-radius:22px;background:var(--card);cursor:pointer}
-.card.shown{cursor:default}
 .card-top{display:flex;align-items:center;justify-content:space-between;min-height:30px;font-size:13px;color:var(--sub)}
 .card-tools{display:flex;margin:0 -6px 0 auto}
 .card .say svg{width:20px;height:20px;stroke-width:1.7}
@@ -228,7 +227,7 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .card .say,.card .star{width:36px;height:36px}
 .card-q{margin-top:10px;font:800 clamp(34px,9vw,44px)/1.15 var(--en);letter-spacing:-.02em;overflow-wrap:anywhere}
 .card-q.kr{font:700 clamp(22px,6vw,28px)/1.4 var(--kr)}
-.card-hint{margin-top:auto;padding-top:28px;font-size:13.5px;color:var(--faint)}
+.card-hint{margin-top:auto;padding-top:28px;font-size:13.5px;color:var(--faint);-webkit-user-select:none;user-select:none}
 .card-back{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
 .card-a{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.4}
 .card-a.en{font:800 30px/1.2 var(--en)}
@@ -1069,7 +1068,7 @@ function renderStudy() {
   const syn = g ? g.entries.filter(x => x.lw !== e.lw).slice(0, 8) : [];
   const ant = g ? [...g.ants].flatMap(a => state.groups.get(a).entries).slice(0, 8) : [];
   const words = list => list.map(x => esc(x.word)).join(', ');
-  const back = !shown ? `<p class="card-hint">${kr ? '영어 단어를' : '뜻을'} 떠올린 다음 카드를 누르세요.</p>` : `<div class="card-back">
+  const back = !shown ? `<p class="card-hint">${kr ? '영어 단어를' : '뜻을'} 떠올린 다음 카드를 누르세요. 다시 누르면 가려집니다.</p>` : `<div class="card-back">
       ${kr ? `<p class="card-a en">${esc(e.word)}</p>` : `<p class="card-a">${esc(e.mean)}</p>`}
       ${e.memo ? `<p class="card-memo">${esc(e.memo)}</p>` : ''}
       ${e.conf ? `<p class="x-conf"><span class="tag">혼동 주의</span>${confHTML(e.conf)}</p>` : ''}
@@ -1502,7 +1501,7 @@ const ACT = {
   test() { const p = pageInfo(); if (p) presetTest(p); },
   'print-list'() { printAs('list'); },
   back() { if (history.length > 1) history.back(); else go('list'); },
-  flip() { if (!sess.shown && sess.pos < sess.queue.length) { sess.shown = true; renderStudy(); } },
+  flip() { if (sess.pos < sess.queue.length) { sess.shown = !sess.shown; renderStudy(); } },      // 다시 누르면 가린다. 복습 기록은 평가 버튼을 눌러야 바뀐다
   'known-skip'() { const e = sess.queue[sess.pos]; if (!e) return; setKnown(e.key, true); sess.first.set(e.key, 2); sess.pos++; sess.shown = false; renderStudy(); },
   quit() { go('home'); },
   'st-menu'() { sess.menu = !sess.menu; renderStudy(); },
@@ -1586,7 +1585,7 @@ document.addEventListener('click', ev => {
   if (d.tType != null) { toggleIn(test.types, d.tType); if (!test.types.length) test.types.push(d.tType); saveTest(); return renderTest(); }
   if (d.tTheme != null) { toggleIn(test.themes, d.tTheme); saveTest(); return renderTest(); }
   if (d.tOpt != null) { test[d.tOpt] = !test[d.tOpt]; saveTest(); return renderTest(); }
-  if (t.classList.contains('card')) return ACT.flip();
+  if (t.classList.contains('card')) { if (String(window.getSelection())) return; return ACT.flip(); }      // 예문을 끌어서 고르는 중이면 넘기지 않는다
   if (t.classList.contains('row') && (t.classList.contains('has-ex') || document.body.classList.contains('cover'))) t.classList.toggle('open');
 });
 
@@ -1597,7 +1596,7 @@ document.addEventListener('keydown', ev => {
   if (inField) return;
   if (ev.key === '/' && state.ready) { ev.preventDefault(); if (state.view !== 'search') go('search'); $('#q').focus(); return; }
   if (state.view === 'study') {
-    if ((ev.key === ' ' || ev.key === 'Enter') && !sess.shown && sess.pos < sess.queue.length) { ev.preventDefault(); ACT.flip(); }
+    if ((ev.key === ' ' || ev.key === 'Enter') && sess.pos < sess.queue.length && (!sess.shown || ev.target.tagName !== 'BUTTON')) { ev.preventDefault(); ACT.flip(); }
     else if (/^[123]$/.test(ev.key) && sess.shown) rate(+ev.key - 1);
   } else if (state.view === 'quiz') {
     if (/^[1-5]$/.test(ev.key)) answer(+ev.key - 1);
